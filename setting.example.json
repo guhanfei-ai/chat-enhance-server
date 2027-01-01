@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "site": {
+    "server_name": "Chat Enhance Server",
+    "public_base_url": ""
+  },
+  "auth": {
+    "username": "admin",
+    "password_hash": "",
+    "is_default_password": true,
+    "session_version": 1,
+    "mfa_enabled": false,
+    "mfa_policy": "every_login",
+    "mfa_secret_enc": "",
+    "mfa_pending_secret_enc": "",
+    "mfa_recovery_hashes": []
+  },
+  "sync": {
+    "max_batch_items": 200,
+    "default_pull_limit": 200,
+    "max_pull_limit": 500,
+    "max_object_bytes": 104857600
+  },
+  "channels": {
+    "default_max_devices": 2,
+    "default_daily_asr_limit": 120,
+    "default_daily_tts_limit": 120,
+    "max_asr_duration_sec": 60
+  },
+  "providers": {
+    "aliyun": {
+      "api_key_enc": "",
+      "asr_ws_url": "wss://dashscope.aliyuncs.com/api-ws/v1/inference",
+      "vocabulary_id": ""
+    },
+    "volcengine": {
+      "api_key_enc": "",
+      "app_id": "",
+      "access_key_enc": "",
+      "asr_ws_url": "wss://openspeech.bytedance.com/api/v3/sauc/bigmodel_async",
+      "tts_url": "https://openspeech.bytedance.com/api/v3/tts/unidirectional",
+      "tts_v3_base_url": "https://voice.cn-beijing.volces.com"
+    },
+    "minimax": {
+      "api_key_enc": "",
+      "asr_url": "https://api.minimaxi.com/v1/speech_to_text",
+      "tts_url": "https://api.minimaxi.com/v1/t2a_v2"
+    }
+  },
+  "voice": {
+    "default_asr_model": "fun-asr-realtime",
+    "default_tts_voice": "qwen31:longanqian_v3.1",
+    "default_tts_rate": 1.0,
+    "mobile_voices": [
+      "qwen31:longanqian_v3.1",
+      "qwen31:longanlingxin_v3.1",
+      "qwen31:xunanchuan_v3.1",
+      "volcengine3:multi_female_tuanzi_v3_uranus_bigtts",
+      "volcengine3:multi_male_shenyeboke_v3_uranus_bigtts",
+      "minimax28:Chinese (Mandarin)_Lyrical_Voice",
+      "minimax28:Chinese (Mandarin)_Gentleman"
+    ],
+    "hotwords": [],
+    "updated_at": ""
+  },
+  "mcp": {
+    "enabled": false,
+    "token_hash": "",
+    "token_preview": "",
+    "token_enc": "",
+    "token_created_at": "",
+    "token_expires_at": "",
+    "token_ttl_days": 0,
+    "token_history": [],
+    "enabled_tools": [
+      "ces_observe_overview",
+      "ces_migration_status",
+      "ces_list_channels",
+      "ces_get_channel",
+      "ces_create_channel",
+      "ces_update_channel",
+      "ces_toggle_channel",
+      "ces_rotate_channel_secret",
+      "ces_list_channel_devices",
+      "ces_unbind_channel_device",
+      "ces_get_settings",
+      "ces_update_sync_site_settings",
+      "ces_update_voice_policy",
+      "ces_get_voice_catalog"
+    ]
+  },
+  "updated_at": ""
+}

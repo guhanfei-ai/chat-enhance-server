@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chat Enhance Server</title>
+  <link rel="stylesheet" href="/static/styles.css?v=22" />
+</head>
+
+<body>
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- 登录视图 -->
+  <main id="login-view" class="login-shell hidden">
+    <section class="login-card">
+      <div class="login-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
+            <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
+          </svg>
+        </span>
+        <div>
+          <h1 id="login-title">Chat Enhance Server</h1>
+          <p class="login-sub">SYNC · ASR · TTS 自托管增强控制台</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="stack">
+        <label class="field">
+          <span>管理员账号</span>
+          <input id="login-username" type="text" value="admin" autocomplete="username" required />
+        </label>
+        <label class="field">
+          <span>密码</span>
+          <input id="login-password" type="password" placeholder="默认密码 123456" autocomplete="current-password"
+            required />
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">登录控制台</button>
+      </form>
+
+      <form id="mfa-form" class="stack hidden">
+        <div class="callout callout-info">已开启二次验证（MFA），请输入身份验证器中的 6 位动态码或一次性恢复码。</div>
+        <label class="field">
+          <span>动态验证码 / 恢复码</span>
+          <input id="mfa-code" type="text" placeholder="例如 123456 或 XXXX-XXXX" autocomplete="one-time-code" required />
+        </label>
+        <div class="row-gap">
+          <button type="submit" class="btn btn-primary" style="flex:1;">验证并登录</button>
+          <button type="button" id="mfa-back-btn" class="btn">返回</button>
+        </div>
+      </form>
+
+      <p id="login-error" class="error-text hidden"></p>
+      <div class="login-footer">
+        <span id="login-runtime-meta"></span>
+        <span>v0.1.0 · MIT</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- 三栏工作台主视图 -->
+  <div id="app-view" class="workbench hidden">
+    <!-- 左 1 栏：主导航（深石板灰） -->
+    <aside class="rail">
+      <div class="rail-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
+            <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
+          </svg>
+        </span>
+        <div class="rail-brand-text">
+          <strong id="rail-server-name">Chat Enhance Server</strong>
+        </div>
+      </div>
+
+      <nav class="rail-nav" aria-label="主导航">
+        <button class="rail-item active" data-section="observe">
+          <svg class="rail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+          </svg>
+          <span>观测</span>
+        </button>
+
+        <button class="rail-item" data-section="sync">
+          <svg class="rail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+            <path d="M16 16h5v5" />
+          </svg>
+          <span>SYNC增强</span>
+        </button>
+
+        <button class="rail-item" data-section="asr">
+          <svg class="rail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2" width="6" height="11" rx="3" />
+            <path d="M5 10a7 7 0 0 0 14 0" />
+            <path d="M12 17v5" />
+            <path d="M8 22h8" />
+          </svg>
+          <span>ASR增强</span>
+        </button>
+
+        <button class="rail-item" data-section="tts">
+          <svg class="rail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <span>TTS增强</span>
+        </button>
+
+        <button class="rail-item" data-section="channels">
+          <svg class="rail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="7" height="7" rx="1.5" />
+            <rect x="14" y="4" width="7" height="7" rx="1.5" />
+            <rect x="3" y="13" width="7" height="7" rx="1.5" />
+            <rect x="14" y="13" width="7" height="7" rx="1.5" />
+          </svg>
+          <span>多通道管理</span>
+          <span id="rail-channel-count" class="rail-badge">0</span>
+        </button>
+      </nav>
+
+      <!-- 中间弹性留白 -->
+      <div class="rail-spacer"></div>
+
+      <!-- 底部区：懒人模式 + 数据迁移 + MFA绑定 + 版本号开源协议 -->
+      <div class="rail-bottom">
+        <button class="rail-item" data-section="lazy">
+          <svg class="rail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v4" />
+            <path d="M12 18v4" />
+            <path d="M4.93 4.93l2.83 2.83" />
+            <path d="M16.24 16.24l2.83 2.83" />
+            <path d="M2 12h4" />
+            <path d="M18 12h4" />
+            <path d="M4.93 19.07l2.83-2.83" />
+            <path d="M16.24 7.76l2.83-2.83" />
+          </svg>
+          <span>懒人模式</span>
+        </button>
+
+        <button class="rail-item" data-section="migration">
+          <svg class="rail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="12" cy="5" rx="8" ry="3" />
+            <path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5" />
+            <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6" />
+          </svg>
+          <span>数据迁移</span>
+        </button>
+
+        <button class="rail-item" data-section="security">
+          <svg class="rail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="M9 12l2 2 4-4" />
+          </svg>
+          <span>MFA绑定</span>
+        </button>
+
+        <div class="rail-meta">
+          <div class="rail-meta-row">
+            <strong>v0.1.0</strong>
+            <span class="meta-tag">MIT License</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 右侧主壳（顶部操作栏 + 左 2 列表 + 右侧详情区） -->
+    <div class="main-shell">
+      <header class="topbar">
+        <div class="topbar-left">
+          <strong id="crumb-title" class="crumb-current">观测</strong>
+        </div>
+
+        <div class="topbar-right">
+          <button id="default-pwd-pill" class="pwd-alert-pill hidden" type="button" title="点击修改默认密码">
+            <span>仍在使用默认密码 · 去修改</span>
+          </button>
+          <button id="refresh-btn" class="btn btn-sm btn-ghost" type="button">刷新</button>
+          <button id="logout-btn" class="btn btn-sm btn-ghost" type="button">退出</button>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <!-- 左 2 栏：二级列表（观测页自动隐藏，让观测成为整片宽敞全景视图） -->
+        <aside id="subnav-pane" class="subnav hidden">
+          <div id="subnav-action-wrap" class="subnav-action-wrap hidden">
+            <button id="subnav-action-btn" class="btn btn-sm btn-primary btn-block" type="button">+ 新建通道</button>
+          </div>
+          <div id="subnav-list" class="subnav-list"></div>
+        </aside>
+
+        <!-- 右侧详情编辑工作区 -->
+        <main id="detail-pane" class="detail-pane"></main>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新建隔离通道弹窗 -->
+  <div id="channel-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3>新建隔离通道</h3>
+          <p class="muted">分配 001~999 独立数据空间、令牌与 16 位激活码</p>
+        </div>
+        <button id="modal-close" class="btn btn-sm btn-ghost" type="button">关闭</button>
+      </div>
+      <form id="channel-create-form" class="stack">
+        <div class="two-col">
+          <label class="field">
+            <span>通道编号（留空自动分配 001~999）</span>
+            <input id="new-ch-id" type="text" placeholder="如 001" maxlength="3" />
+          </label>
+          <label class="field">
+            <span>通道别名（可选，全局唯一）</span>
+            <input id="new-ch-alias" type="text" placeholder="如 family / alice" maxlength="32" />
+          </label>
+        </div>
+        <div class="two-col">
+          <label class="field">
+            <span>显示名称</span>
+            <input id="new-ch-name" type="text" required placeholder="如 家人共享通道" />
+          </label>
+          <label class="field">
+            <span>备注</span>
+            <input id="new-ch-note" type="text" placeholder="可选用途说明" />
+          </label>
+        </div>
+        <div class="switch-row">
+          <label class="check"><input type="checkbox" id="new-ch-sync" checked /> 开通 SYNC 同步</label>
+          <label class="check"><input type="checkbox" id="new-ch-asr" checked /> 开通 ASR 识别</label>
+          <label class="check"><input type="checkbox" id="new-ch-tts" checked /> 开通 TTS 朗读</label>
+        </div>
+        <div class="three-col">
+          <label class="field">
+            <span>最大设备数（0=不限）</span>
+            <input id="new-ch-max-devices" type="number" min="0" max="50" value="2" />
+          </label>
+          <label class="field">
+            <span>每日 ASR 次数</span>
+            <input id="new-ch-daily-asr" type="number" min="0" max="100000" value="120" />
+          </label>
+          <label class="field">
+            <span>每日 TTS 次数</span>
+            <input id="new-ch-daily-tts" type="number" min="0" max="100000" value="120" />
+          </label>
+        </div>
+        <div class="two-col">
+          <label class="field">
+            <span>默认 ASR 模型</span>
+            <select id="new-ch-asr-model"></select>
+          </label>
+          <label class="field">
+            <span>默认 TTS 音色</span>
+            <select id="new-ch-tts-voice"></select>
+          </label>
+        </div>
+        <div class="field">
+          <span>允许的 ASR 模型白名单（勾选 1~3 项）</span>
+          <div id="new-ch-asr-allowed" class="check-grid"></div>
+        </div>
+        <div class="field">
+          <span>允许的 TTS 音色白名单（勾选 1~3 项）</span>
+          <div id="new-ch-tts-allowed" class="check-grid"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" id="modal-cancel" class="btn">取消</button>
+          <button type="submit" class="btn btn-primary">创建通道</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 关闭 / 重置 MFA 验证弹窗 -->
+  <div id="mfa-action-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:480px;">
+      <div class="modal-head">
+        <div>
+          <h3 id="mfa-action-title">关闭 MFA</h3>
+          <p id="mfa-action-desc" class="muted">请选择常规验证或粘贴服务器 .env 中的 APP_SECRET 强制执行</p>
+        </div>
+        <button id="mfa-action-close" class="btn btn-sm btn-ghost" type="button">关闭</button>
+      </div>
+      <div class="seg-tabs" id="mfa-mode-tabs">
+        <button type="button" class="seg-tab active" data-mfa-mode="normal">常规验证</button>
+        <button type="button" class="seg-tab" data-mfa-mode="force">设备丢失 · 粘贴 APP_SECRET 强制</button>
+      </div>
+      <form id="mfa-action-form" class="stack" style="margin-top:14px;">
+        <div id="mfa-mode-normal" class="stack">
+          <label class="field">
+            <span>管理员密码</span>
+            <input id="ma-pwd" type="password" autocomplete="current-password" placeholder="输入当前管理员密码" />
+          </label>
+          <label class="field">
+            <span>6 位动态码或一次性恢复码</span>
+            <div class="input-with-btn">
+              <input id="ma-code" type="text" class="mono" placeholder="6 位数字或 XXXX-XXXX" />
+              <button type="button" class="btn btn-sm" id="ma-paste-code">粘贴</button>
+            </div>
+          </label>
+        </div>
+        <div id="mfa-mode-force" class="stack hidden">
+          <div class="callout callout-danger">设备与恢复码均已丢失时，从服务器 <code>.env</code> 复制 <code>APP_SECRET</code> 粘贴到下方即可强制执行。</div>
+          <label class="field">
+            <span>服务器 APP_SECRET</span>
+            <div class="input-with-btn">
+              <input id="ma-app-secret" type="password" class="mono" placeholder="粘贴 .env 中的 APP_SECRET" />
+              <button type="button" class="btn btn-sm" id="ma-paste-secret">粘贴</button>
+            </div>
+          </label>
+        </div>
+        <div class="modal-foot">
+          <button type="button" id="mfa-action-cancel" class="btn">取消</button>
+          <button type="submit" id="mfa-action-submit" class="btn btn-danger">确认执行</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 高敏操作二次安全确认弹窗（数据迁移 / 懒人模式：未开 MFA 仅验密码；已开 MFA 验密码 + 动态码） -->
+  <div id="step-up-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-head">
+        <div>
+          <h3>高敏操作安全验证</h3>
+          <p id="step-up-desc" class="muted">验证通过后 5 分钟内无需重复确认</p>
+        </div>
+        <button id="step-up-close" class="btn btn-sm btn-ghost" type="button">关闭</button>
+      </div>
+      <form id="step-up-form" class="stack">
+        <label class="field">
+          <span>管理员密码</span>
+          <input id="su-pwd" type="password" autocomplete="current-password" placeholder="输入当前管理员密码" required />
+        </label>
+        <label class="field hidden" id="su-mfa-wrap">
+          <span>6 位 MFA 动态码或恢复码</span>
+          <div class="input-with-btn">
+            <input id="su-code" type="text" class="mono" placeholder="6 位数字或 XXXX-XXXX" />
+            <button type="button" class="btn btn-sm" id="su-paste-code">粘贴</button>
+          </div>
+        </label>
+        <p id="step-up-err" class="error-text hidden" style="margin:0;"></p>
+        <div class="modal-foot">
+          <button type="button" id="step-up-cancel" class="btn">取消</button>
+          <button type="submit" id="step-up-submit" class="btn btn-primary">验证并继续</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=24"></script>
+</body>
+
+</html>
