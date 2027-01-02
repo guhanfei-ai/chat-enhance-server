@@ -106,7 +106,9 @@
 | `POST` | `/api/admin/channels/{id_or_alias}/rotate-activation-code` | Admin | Rotate 16-char activation code |
 | `GET` | `/api/admin/channels/{id_or_alias}/devices` | Admin | List devices seen/bound on a channel |
 | `DELETE` | `/api/admin/channels/{id_or_alias}/devices/{device_row_id}` | Admin | Unbind a device to free a device slot |
-| `DELETE` | `/api/admin/channels/{id_or_alias}` | Admin | Soft-delete an external channel (`000 / default` is protected) |
+| `POST` | `/api/admin/channels/{id_or_alias}/lock` | Admin | Lock an external channel (blocks disabling and deletion) |
+| `POST` | `/api/admin/channels/{id_or_alias}/unlock` | Admin (Step-up) | Unlock a locked channel (password if MFA off; password + TOTP/recovery code if MFA on) |
+| `DELETE` | `/api/admin/channels/{id_or_alias}` | Admin | Soft-delete an external channel (`000 / default` and locked channels are protected) |
 | `GET` | `/api/admin/migration/status` | Admin | Inspect active DB engine, table row counts, `data.db` size, and backup list |
 | `POST` | `/api/admin/migration/test-mysql` | Admin | Test MySQL connectivity and inspect existing table row counts |
 | `POST` | `/api/admin/migration/to-mysql` | Admin | Offline full migration from local SQLite (`data.db`) to MySQL with verification |

@@ -543,6 +543,45 @@ async def admin_delete_device(id_or_alias: str, device_row_id: int, request: Req
     return {"ok": True}
 
 
+@router.post("/channels/{id_or_alias}/lock")
+async def admin_lock_channel(id_or_alias: str, request: Request) -> dict[str, Any]:
+    require_admin(request)
+    try:
+        item = await ch_svc.set_channel_locked(id_or_alias, True, origin_base=_origin_base(request))
+    except Exception as exc:
+        _raise_channel_err(exc)
+    return {"ok": True, "item": item}
+
+
+@router.post("/channels/{id_or_alias}/unlock")
+async def admin_unlock_channel(
+    id_or_alias: str,
+    request: Request,
+    body: StepUpIn | None = None,
+) -> dict[str, Any]:
+    require_admin(request)
+    pwd = (body.password if body else "") or (request.headers.get("x-admin-password") or "")
+    code = (body.code if body else "") or (request.headers.get("x-admin-mfa-code") or "")
+    if not pwd:
+        mfa_enabled = settings_store.get_mfa_secrets()[0]
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "error": {
+                    "code": "STEP_UP_REQUIRED",
+                    "mfa_enabled": mfa_enabled,
+                    "message": "解锁通道需要验证管理员密码与 MFA 动态码" if mfa_enabled else "解锁通道需要验证管理员密码",
+                }
+            },
+        )
+    verify_step_up_credentials(pwd, code)
+    try:
+        item = await ch_svc.set_channel_locked(id_or_alias, False, origin_base=_origin_base(request))
+    except Exception as exc:
+        _raise_channel_err(exc)
+    return {"ok": True, "item": item}
+
+
 @router.delete("/channels/{id_or_alias}")
 async def admin_delete_channel(id_or_alias: str, request: Request) -> dict[str, Any]:
     require_admin(request)

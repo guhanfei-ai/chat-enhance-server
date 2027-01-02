@@ -266,6 +266,7 @@ def serialize_channel(
         "is_owner": is_owner,
         "deletable": not is_owner,
         "is_active": bool(int(row.get("is_active") or 0)),
+        "is_locked": True if is_owner else bool(int(row.get("is_locked") or 0)),
         "token_preview": str(row.get("token_preview") or ""),
         "token": raw_token,
         "activation_code": format_activation_code(raw_act) if raw_act else None,
@@ -442,6 +443,10 @@ async def update_channel(id_or_alias: str, patch: dict[str, Any], *, origin_base
         unlimited=is_owner,
     )
 
+    is_locked = bool(int(row.get("is_locked") or 0))
+    if is_locked and ("is_active" in patch) and not bool(patch["is_active"]):
+        raise PermissionError("通道已锁定，请先解锁后再停用")
+
     is_active = 1 if is_owner else (1 if patch.get("is_active", bool(int(row["is_active"]))) else 0)
     await db.execute(
         """UPDATE channels
@@ -506,6 +511,22 @@ async def rotate_activation_code(id_or_alias: str, *, origin_base: str = "") -> 
     return serialize_channel(updated, include_secrets=True, origin_base=origin_base)
 
 
+async def set_channel_locked(id_or_alias: str, locked: bool, *, origin_base: str = "") -> dict[str, Any]:
+    row = await resolve_channel_row(id_or_alias)
+    if not row:
+        raise LookupError(f"通道 {id_or_alias} 不存在")
+    cid = str(row["channel_id"])
+    if cid == OWNER_CHANNEL_ID:
+        raise PermissionError("默认主通道 000 为永久锁定状态，不可解锁")
+    await db.execute(
+        "UPDATE channels SET is_locked=%s, updated_at=%s WHERE channel_id=%s",
+        (1 if locked else 0, _utc_iso(), cid),
+    )
+    updated = await db.fetch_one("SELECT * FROM channels WHERE channel_id = %s", (cid,))
+    assert updated is not None
+    return serialize_channel(updated, include_secrets=True, origin_base=origin_base)
+
+
 async def soft_delete_channel(id_or_alias: str) -> None:
     row = await resolve_channel_row(id_or_alias)
     if not row:
@@ -513,6 +534,8 @@ async def soft_delete_channel(id_or_alias: str) -> None:
     cid = str(row["channel_id"])
     if cid == OWNER_CHANNEL_ID:
         raise PermissionError("默认主通道 000 (default) 不可删除")
+    if bool(int(row.get("is_locked") or 0)):
+        raise PermissionError("通道已锁定，请先解锁后再删除")
     now = _utc_iso()
     await db.execute(
         "UPDATE channels SET is_delete=1, is_active=0, alias=NULL, deleted_at=%s, updated_at=%s WHERE channel_id=%s",

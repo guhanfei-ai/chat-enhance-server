@@ -31,6 +31,7 @@ _SQLITE_DDL: list[str] = [
         activation_code_ciphertext  TEXT    NULL,
         is_owner                    INTEGER NOT NULL DEFAULT 0,
         is_active                   INTEGER NOT NULL DEFAULT 1,
+        is_locked                   INTEGER NOT NULL DEFAULT 0,
         sync_enabled                INTEGER NOT NULL DEFAULT 1,
         asr_enabled                 INTEGER NOT NULL DEFAULT 1,
         tts_enabled                 INTEGER NOT NULL DEFAULT 1,
@@ -190,6 +191,7 @@ _MYSQL_DDL: list[str] = [
         activation_code_ciphertext  TEXT            NULL,
         is_owner                    TINYINT(1)      NOT NULL DEFAULT 0,
         is_active                   TINYINT(1)      NOT NULL DEFAULT 1,
+        is_locked                   TINYINT(1)      NOT NULL DEFAULT 0,
         sync_enabled                TINYINT(1)      NOT NULL DEFAULT 1,
         asr_enabled                 TINYINT(1)      NOT NULL DEFAULT 1,
         tts_enabled                 TINYINT(1)      NOT NULL DEFAULT 1,
@@ -422,6 +424,12 @@ class DatabaseManager:
                         cur = UnifiedCursor(raw_cur, "mysql")
                         for stmt in _MYSQL_DDL:
                             await cur.execute(stmt)
+                        # 平滑增量列补齐：兼容已建旧表
+                        await cur.execute("SHOW COLUMNS FROM channels LIKE 'is_locked'")
+                        if not await cur.fetchone():
+                            await cur.execute(
+                                "ALTER TABLE channels ADD COLUMN is_locked TINYINT(1) NOT NULL DEFAULT 0 AFTER is_active"
+                            )
                     await conn.commit()
                 except Exception:
                     await conn.rollback()
@@ -436,6 +444,11 @@ class DatabaseManager:
             await conn.execute("PRAGMA busy_timeout=5000;")
             for stmt in _SQLITE_DDL:
                 await conn.execute(stmt)
+            # 平滑增量列补齐：兼容已建旧库
+            info_cur = await conn.execute("PRAGMA table_info(channels)")
+            ch_cols = {row[1] for row in await info_cur.fetchall()}
+            if "is_locked" not in ch_cols:
+                await conn.execute("ALTER TABLE channels ADD COLUMN is_locked INTEGER NOT NULL DEFAULT 0")
             self._sqlite_conn = conn
             log.info("Database initialized: SQLite (%s)", cfg.sqlite_path)
 

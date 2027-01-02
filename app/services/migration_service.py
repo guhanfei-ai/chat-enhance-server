@@ -329,6 +329,11 @@ async def migrate_sqlite_to_mysql(params: dict[str, Any]) -> dict[str, Any]:
         async with conn.cursor() as cur:
             for ddl in _MYSQL_DDL:
                 await cur.execute(ddl)
+            await cur.execute("SHOW COLUMNS FROM channels LIKE 'is_locked'")
+            if not await cur.fetchone():
+                await cur.execute(
+                    "ALTER TABLE channels ADD COLUMN is_locked TINYINT(1) NOT NULL DEFAULT 0 AFTER is_active"
+                )
         await conn.commit()
 
         existing_counts, existing_total = await _read_mysql_counts(conn)

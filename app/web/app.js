@@ -66,10 +66,12 @@
   }
 
   let _stepUpResolver = null
+  let _stepUpSubmitPath = '/api/admin/auth/step-up'
 
-  function promptStepUp(mfaEnabled, hintMsg = '') {
+  function promptStepUp(mfaEnabled, hintMsg = '', submitPath = '/api/admin/auth/step-up') {
     return new Promise((resolve, reject) => {
       _stepUpResolver = { resolve, reject }
+      _stepUpSubmitPath = submitPath || '/api/admin/auth/step-up'
       const mfaWrap = $('su-mfa-wrap')
       mfaWrap.classList.toggle('hidden', !mfaEnabled)
       $('su-code').required = Boolean(mfaEnabled)
@@ -162,6 +164,10 @@
     $('crumb-title').textContent = itemText || SECTION_META[state.section]?.label || ''
   }
 
+  function setCrumbChannel(ch) {
+    $('crumb-title').innerHTML = `<span class="ch-id-tag">${escapeHtml(ch.channel_id)}</span><span>${escapeHtml(ch.name)}</span>`
+  }
+
   function renderWhitelistChecks(containerEl, items, selectedList, maxCount = 3) {
     const selectedSet = new Set(selectedList || [])
     containerEl.innerHTML = ''
@@ -246,8 +252,6 @@
     restoreFromHash()
     const status = await api('/api/admin/auth/status')
     $('login-title').textContent = status.server_name || 'Chat Enhance Server'
-    $('login-runtime-meta').textContent =
-      `${status.runtime.db_engine.toUpperCase()} · ${status.runtime.host}:${status.runtime.port}`
 
     if (!status.authenticated) {
       $('app-view').classList.add('hidden')
@@ -320,11 +324,11 @@
         const btn = document.createElement('button')
         btn.type = 'button'
         btn.className = `sub-item${state.selected.channels === ch.channel_id ? ' active' : ''}`
-        const metaTxt = !ch.is_active ? '停用' : (ch.is_owner ? '主' : '')
+        const metaTxt = !ch.is_active ? '停用' : (ch.is_owner ? '主 · 已锁' : (ch.is_locked ? '已锁' : ''))
         const metaCls = !ch.is_active ? 'danger' : ''
         btn.innerHTML = `
           <div class="sub-item-top">
-            <span class="sub-item-title"><span class="mono">#${escapeHtml(ch.channel_id)}</span> ${escapeHtml(ch.name)}</span>
+            <span class="sub-item-title"><span class="ch-id-tag">${escapeHtml(ch.channel_id)}</span><span class="sub-item-name">${escapeHtml(ch.name)}</span></span>
             ${metaTxt ? `<span class="sub-item-meta ${metaCls}">${metaTxt}</span>` : ''}
           </div>
           <div class="sub-item-sub">
@@ -498,7 +502,7 @@
           <div class="kpi-card">
             <small>活跃通道</small>
             <strong>${activeCh} / ${totalCh}</strong>
-            <span class="kpi-sub">含 #000 默认通道</span>
+            <span class="kpi-sub">含 000 默认通道</span>
           </div>
           <div class="kpi-card">
             <small>已连接设备</small>
@@ -536,9 +540,10 @@
                   <div class="meter-item" data-open-ch="${escapeHtml(ch.channel_id)}">
                     <div class="meter-head">
                       <div class="row-gap">
-                        <strong class="mono">#${escapeHtml(ch.channel_id)}</strong>
+                        <span class="ch-id-tag">${escapeHtml(ch.channel_id)}</span>
                         <strong>${escapeHtml(ch.name)}</strong>
                         ${ch.alias ? `<span class="muted">@${escapeHtml(ch.alias)}</span>` : ''}
+                        ${ch.is_locked ? '<span class="badge">已锁定</span>' : ''}
                         ${!ch.is_active ? '<span class="badge badge-danger">停用</span>' : ''}
                       </div>
                       <span class="cap-row">
@@ -666,21 +671,25 @@
       pane.innerHTML = '<div class="detail-wrap"><div class="card"><p class="muted">暂无可用通道</p></div></div>'
       return
     }
-    setCrumb(`#${ch.channel_id} ${ch.name}`)
+    setCrumbChannel(ch)
 
     pane.innerHTML = `
       <div class="detail-wrap">
         <div class="detail-header">
           <h1>
-            <span class="mono">#${escapeHtml(ch.channel_id)}</span>
+            <span class="ch-id-tag ch-id-tag-lg">${escapeHtml(ch.channel_id)}</span>
             <span>${escapeHtml(ch.name)}</span>
             ${ch.alias ? `<span class="badge">@${escapeHtml(ch.alias)}</span>` : ''}
             ${ch.is_active ? '<span class="badge badge-ok">启用中</span>' : '<span class="badge badge-danger">已停用</span>'}
+            ${ch.is_locked ? '<span class="badge">已锁定</span>' : ''}
           </h1>
           ${!ch.is_owner || ch.deletable ? `
           <div class="row-gap">
-            ${!ch.is_owner ? `<button type="button" class="btn btn-sm" id="act-toggle-active">${ch.is_active ? '停用' : '启用'}</button>` : ''}
-            ${ch.deletable ? '<button type="button" class="btn btn-sm btn-danger-outline" id="act-delete-ch">删除</button>' : ''}
+            ${!ch.is_owner ? (ch.is_locked
+              ? '<button type="button" class="btn btn-sm" id="act-unlock-ch">解锁</button>'
+              : '<button type="button" class="btn btn-sm" id="act-lock-ch">锁定</button>') : ''}
+            ${!ch.is_owner ? `<button type="button" class="btn btn-sm" id="act-toggle-active" ${ch.is_locked && ch.is_active ? 'disabled title="通道已锁定，请先解锁后再停用"' : ''}>${ch.is_active ? '停用' : '启用'}</button>` : ''}
+            ${ch.deletable ? `<button type="button" class="btn btn-sm btn-danger-outline" id="act-delete-ch" ${ch.is_locked ? 'disabled title="通道已锁定，请先解锁后再删除"' : ''}>删除</button>` : ''}
           </div>` : ''}
         </div>
 
@@ -780,7 +789,7 @@
           </div>
 
           ${ch.is_owner ? `
-            <div class="callout">主通道 #000 默认拥有全部 ASR 模型与 TTS 音色权限。</div>
+            <div class="callout">主通道 000 默认拥有全部 ASR 模型与 TTS 音色权限。</div>
           ` : `
             <div class="field">
               <span>允许的 ASR 模型白名单（1~3 项）</span>
@@ -821,7 +830,7 @@
     $('copy-ch-code').onclick = () => copyText(ch.activation_code || '', '已复制激活码')
 
     $('act-rotate-token').onclick = async () => {
-      if (!confirm(`确认重新生成通道 #${ch.channel_id} 的访问 Token？旧 Token 将立即失效。`)) return
+      if (!confirm(`确认重新生成通道 ${ch.channel_id} 的访问 Token？旧 Token 将立即失效。`)) return
       try {
         await api(`/api/admin/channels/${ch.channel_id}/rotate-token`, { method: 'POST' })
         toast('Token 已重新生成')
@@ -830,7 +839,7 @@
     }
 
     $('act-rotate-code').onclick = async () => {
-      if (!confirm(`确认重新生成通道 #${ch.channel_id} 的 16 位激活码？旧激活码将立即失效。`)) return
+      if (!confirm(`确认重新生成通道 ${ch.channel_id} 的 16 位激活码？旧激活码将立即失效。`)) return
       try {
         await api(`/api/admin/channels/${ch.channel_id}/rotate-activation-code`, { method: 'POST' })
         toast('激活码已重新生成')
@@ -838,8 +847,41 @@
       } catch (err) { toast(err.message) }
     }
 
+    if ($('act-lock-ch')) {
+      $('act-lock-ch').onclick = async () => {
+        try {
+          await api(`/api/admin/channels/${ch.channel_id}/lock`, { method: 'POST' })
+          toast('通道已锁定，停用与删除已禁用')
+          await refreshAll()
+        } catch (err) { toast(err.message) }
+      }
+    }
+
+    if ($('act-unlock-ch')) {
+      $('act-unlock-ch').onclick = async () => {
+        const mfaOn = Boolean(state.settings?.auth?.mfa_enabled)
+        try {
+          await promptStepUp(
+            mfaOn,
+            mfaOn
+              ? `解锁通道 ${ch.channel_id} 需要验证管理员密码与 6 位 MFA 动态码（或恢复码）`
+              : `解锁通道 ${ch.channel_id} 需要验证管理员密码`,
+            `/api/admin/channels/${ch.channel_id}/unlock`,
+          )
+          toast('通道已解锁')
+          await refreshAll()
+        } catch (err) {
+          if (err.message !== '已取消安全验证') toast(err.message)
+        }
+      }
+    }
+
     if ($('act-toggle-active')) {
       $('act-toggle-active').onclick = async () => {
+        if (ch.is_locked && ch.is_active) {
+          toast('通道已锁定，请先解锁后再停用')
+          return
+        }
         try {
           const next = !ch.is_active
           await api(`/api/admin/channels/${ch.channel_id}`, {
@@ -854,7 +896,11 @@
 
     if ($('act-delete-ch')) {
       $('act-delete-ch').onclick = async () => {
-        if (!confirm(`确认删除通道 #${ch.channel_id} (${ch.name})？`)) return
+        if (ch.is_locked) {
+          toast('通道已锁定，请先解锁后再删除')
+          return
+        }
+        if (!confirm(`确认删除通道 ${ch.channel_id} (${ch.name})？`)) return
         try {
           await api(`/api/admin/channels/${ch.channel_id}`, { method: 'DELETE' })
           toast('已删除')
@@ -2231,7 +2277,7 @@
     const btn = $('step-up-submit')
     btn.disabled = true
     try {
-      const resp = await fetch('/api/admin/auth/step-up', {
+      const resp = await fetch(_stepUpSubmitPath || '/api/admin/auth/step-up', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },

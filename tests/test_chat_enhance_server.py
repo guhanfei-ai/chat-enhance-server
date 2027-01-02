@@ -643,3 +643,55 @@ def test_reset_key_script_resets_auth_only_and_hot_reloads(isolated_client):
     assert st["providers"]["aliyun"]["configured"] is True
     chs = client.get("/api/admin/channels").json()["items"]
     assert any(c["alias"] == "keepme" for c in chs)
+
+
+def test_channel_lock_blocks_disable_and_delete_until_verified_unlock(isolated_client):
+    client, _ = isolated_client
+    assert client.post("/api/admin/auth/login", json={"username": "admin", "password": "123456"}).status_code == 200
+
+    # 主通道 000 天然永久锁定，不可解锁
+    chs0 = client.get("/api/admin/channels").json()["items"]
+    ch000 = next(c for c in chs0 if c["channel_id"] == "000")
+    assert ch000["is_locked"] is True
+    assert client.post("/api/admin/channels/000/unlock", json={"password": "123456"}).status_code == 403
+
+    # 创建外部通道 001 并锁定
+    ch = client.post("/api/admin/channels", json={"alias": "vip", "name": "VIP 通道"}).json()["item"]
+    assert ch["is_locked"] is False
+    lock_res = client.post("/api/admin/channels/001/lock")
+    assert lock_res.status_code == 200
+    assert lock_res.json()["item"]["is_locked"] is True
+
+    # 锁定期间禁止停用、禁止删除，但允许修改常规备注
+    assert client.patch("/api/admin/channels/001", json={"is_active": False}).status_code == 403
+    assert client.delete("/api/admin/channels/001").status_code == 403
+    assert client.patch("/api/admin/channels/001", json={"note": "locked note ok"}).status_code == 200
+
+    # 未给凭证解锁返回 403 STEP_UP_REQUIRED；错误密码返回 401
+    un_no_auth = client.post("/api/admin/channels/001/unlock")
+    assert un_no_auth.status_code == 403
+    assert un_no_auth.json()["detail"]["error"]["code"] == "STEP_UP_REQUIRED"
+    assert client.post("/api/admin/channels/001/unlock", json={"password": "wrong"}).status_code == 401
+
+    # 未开 MFA 时：仅凭管理员密码即可解锁
+    un_ok = client.post("/api/admin/channels/001/unlock", json={"password": "123456"})
+    assert un_ok.status_code == 200
+    assert un_ok.json()["item"]["is_locked"] is False
+
+    # 开启 MFA 后重新锁定：仅密码必须拒绝，密码 + MFA 才放行
+    setup = client.post("/api/admin/auth/mfa/setup").json()
+    totp_secret = setup["secret"]
+    assert client.post("/api/admin/auth/mfa/enable", json={"code": compute_totp(totp_secret)}).status_code == 200
+    assert client.post("/api/admin/channels/001/lock").status_code == 200
+
+    assert client.post("/api/admin/channels/001/unlock", json={"password": "123456"}).status_code == 400
+    un_mfa = client.post(
+        "/api/admin/channels/001/unlock",
+        json={"password": "123456", "code": compute_totp(totp_secret)},
+    )
+    assert un_mfa.status_code == 200
+    assert un_mfa.json()["item"]["is_locked"] is False
+
+    # 解锁后可正常停用和删除
+    assert client.patch("/api/admin/channels/001", json={"is_active": False}).status_code == 200
+    assert client.delete("/api/admin/channels/001").status_code == 200

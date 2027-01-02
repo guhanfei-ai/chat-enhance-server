@@ -106,7 +106,9 @@
 | `POST` | `/api/admin/channels/{id_or_alias}/rotate-activation-code` | 管理员 | 轮换 16 位通道激活码 |
 | `GET` | `/api/admin/channels/{id_or_alias}/devices` | 管理员 | 查看通道已登记/绑定设备列表 |
 | `DELETE` | `/api/admin/channels/{id_or_alias}/devices/{device_row_id}` | 管理员 | 解绑指定设备以释放设备配额 |
-| `DELETE` | `/api/admin/channels/{id_or_alias}` | 管理员 | 软删除外部通道（`000 / default` 禁止删除） |
+| `POST` | `/api/admin/channels/{id_or_alias}/lock` | 管理员 | 锁定外部通道（锁定后禁止停用与删除） |
+| `POST` | `/api/admin/channels/{id_or_alias}/unlock` | 管理员（需二次确认） | 解锁外部通道（未开 MFA 验密码；已开 MFA 验密码 + 动态码/恢复码） |
+| `DELETE` | `/api/admin/channels/{id_or_alias}` | 管理员 | 软删除外部通道（`000 / default` 及已锁定通道禁止删除） |
 | `GET` | `/api/admin/migration/status` | 管理员 | 查看当前数据库引擎、各表行数、本地 `data.db` 体积与历史备份 |
 | `POST` | `/api/admin/migration/test-mysql` | 管理员 | 测试目标/源 MySQL 连通性并探测已有行数 |
 | `POST` | `/api/admin/migration/to-mysql` | 管理员 | 离线全量将本地 SQLite（`data.db`）迁移至 MySQL（含行数校验） |
